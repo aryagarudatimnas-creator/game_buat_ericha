@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Flappy Arya</title>
+<title>Flappy Arya 2.0</title>
 
 <style>
 * {
@@ -80,7 +80,7 @@ canvas {
 
 .panel h2 {
     color: #db2777;
-    font-size: clamp(25px, 5vw, 34px);
+    font-size: 32px;
     margin-bottom: 14px;
 }
 
@@ -138,17 +138,20 @@ button:hover {
 <div id="ui">
 
     <div class="title">💗 FLAPPY ARYA 💗</div>
+
     <div class="score" id="score">0</div>
 
+    <!-- MENU UTAMA -->
     <div class="overlay" id="startScreen">
         <div class="panel">
             <h2>💗 Flappy Arya 💗</h2>
-            <p>Terbangkan wajahmu dan lewati semua rintangan!</p>
-            <p>Tekan SPACE, klik, atau sentuh layar untuk terbang.</p>
+            <p>Selamat datang di Flappy Arya!</p>
+            <p>Terbangkan wajahmu dan hindari semua rintangan.</p>
             <button id="playButton">MULAI MAIN</button>
         </div>
     </div>
 
+    <!-- GAME OVER -->
     <div class="overlay hidden" id="gameOverScreen">
         <div class="panel">
             <h2>GAME OVER 💗</h2>
@@ -157,7 +160,7 @@ button:hover {
         </div>
     </div>
 
-    <div class="hint" id="hint">
+    <div class="hint hidden" id="hint">
         SPACE / KLIK / TAP UNTUK TERBANG
     </div>
 
@@ -169,12 +172,15 @@ button:hover {
 
 <script>
 
-// GAMBAR WAJAH
-const faceImage = new Image();
-faceImage.src = "wajah.png";
+// =================================
+// 1. PERSIAPAN GAME
+// =================================
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+
+const faceImage = new Image();
+faceImage.src = "wajah.png";
 
 let W, H, dpr, scale;
 let player, pipes, score, frame;
@@ -184,8 +190,76 @@ let gameOver = false;
 let started = false;
 let lastTime = 0;
 
-// UKURAN LAYAR
+
+// =================================
+// 2. AUDIO SYSTEM
+// =================================
+
+let audioContext = null;
+
+function playTuing() {
+
+    try {
+
+        if (!audioContext) {
+            audioContext = new (
+                window.AudioContext ||
+                window.webkitAudioContext
+            )();
+        }
+
+        if (audioContext.state === "suspended") {
+            audioContext.resume();
+        }
+
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.type = "sine";
+
+        oscillator.frequency.setValueAtTime(
+            500,
+            audioContext.currentTime
+        );
+
+        oscillator.frequency.exponentialRampToValueAtTime(
+            1100,
+            audioContext.currentTime + 0.12
+        );
+
+        oscillator.frequency.exponentialRampToValueAtTime(
+            750,
+            audioContext.currentTime + 0.25
+        );
+
+        gain.gain.setValueAtTime(
+            0.35,
+            audioContext.currentTime
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.01,
+            audioContext.currentTime + 0.3
+        );
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.3);
+
+    } catch (error) {
+        console.log("Audio tidak tersedia:", error);
+    }
+}
+
+
+// =================================
+// 3. UKURAN LAYAR
+// =================================
+
 function resize() {
+
     W = window.innerWidth;
     H = window.innerHeight;
 
@@ -196,17 +270,19 @@ function resize() {
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    scale = Math.max(0.65, Math.min(W / 600, H / 750));
-
-    if (player && !started) {
-        player.x = W * 0.25;
-        player.y = H * 0.45;
-    }
+    scale = Math.max(
+        0.65,
+        Math.min(W / 600, H / 750)
+    );
 }
 
 window.addEventListener("resize", resize);
 
-// INISIALISASI GAME
+
+// =================================
+// 4. RESET GAME
+// =================================
+
 function init() {
 
     player = {
@@ -229,45 +305,50 @@ function init() {
     document.getElementById("score").textContent = "0";
 }
 
-// GAMBAR AWAN
+
+// =================================
+// 5. BACKGROUND
+// =================================
+
 function drawCloud(x, y, r) {
 
     ctx.fillStyle = "rgba(255,255,255,.82)";
 
     ctx.beginPath();
+
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.arc(x + r, y - r * .25, r * 1.25, 0, Math.PI * 2);
     ctx.arc(x + r * 2, y, r, 0, Math.PI * 2);
+
     ctx.fill();
 }
 
-// BACKGROUND
 function drawBackground() {
 
-    const g = ctx.createLinearGradient(0, 0, 0, H);
+    const gradient = ctx.createLinearGradient(0, 0, 0, H);
 
-    g.addColorStop(0, "#bae6fd");
-    g.addColorStop(.58, "#fce7f3");
-    g.addColorStop(1, "#fbcfe8");
+    gradient.addColorStop(0, "#bae6fd");
+    gradient.addColorStop(0.58, "#fce7f3");
+    gradient.addColorStop(1, "#fbcfe8");
 
-    ctx.fillStyle = g;
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, W, H);
 
-    const drift = (frame * .25 * scale) % (W + 180);
+    const drift = (frame * 0.25 * scale) % (W + 180);
 
-    drawCloud(W * .12 - drift * .12, H * .20, 17 * scale);
-    drawCloud(W * .70 - drift * .18, H * .34, 20 * scale);
-    drawCloud(W * .38 + drift * .12, H * .68, 14 * scale);
+    drawCloud(W * 0.12 - drift * 0.12, H * 0.20, 17 * scale);
+    drawCloud(W * 0.70 - drift * 0.18, H * 0.34, 20 * scale);
+    drawCloud(W * 0.38 + drift * 0.12, H * 0.68, 14 * scale);
 
-    // HATI
     ctx.fillStyle = "#f9a8d4";
     ctx.font = `${24 * scale}px Arial`;
 
-    ctx.fillText("♥", W * .84, H * .19);
-    ctx.fillText("♥", W * .12, H * .64);
-    ctx.fillText("♥", W * .56, H * .13);
+    ctx.fillText("♥", W * 0.84, H * 0.19);
+    ctx.fillText("♥", W * 0.12, H * 0.64);
+    ctx.fillText("♥", W * 0.56, H * 0.13);
 
     // TANAH
+
     const groundH = 20 * scale;
 
     ctx.fillStyle = "#f9a8d4";
@@ -276,13 +357,19 @@ function drawBackground() {
     ctx.fillStyle = "#fce7f3";
 
     for (let x = 0; x < W; x += 28 * scale) {
+
         ctx.beginPath();
         ctx.arc(x, H - groundH, 4 * scale, 0, Math.PI * 2);
         ctx.fill();
+
     }
 }
 
-// KARAKTER WAJAH ARYA
+
+// =================================
+// 6. KARAKTER WAJAH ARYA
+// =================================
+
 function drawPlayer() {
 
     if (!player) return;
@@ -314,12 +401,15 @@ function drawPlayer() {
         ctx.fillStyle = "#db2777";
         ctx.font = `${12 * scale}px Arial`;
         ctx.textAlign = "center";
+
         ctx.fillText("WAJAH", player.x, player.y);
+
     }
 
     ctx.restore();
 
     // BORDER KARAKTER
+
     ctx.save();
 
     ctx.strokeStyle = "#ec4899";
@@ -332,10 +422,14 @@ function drawPlayer() {
     ctx.restore();
 }
 
-// MEMBUAT PIPA
+
+// =================================
+// 7. MEMBUAT PIPA
+// =================================
+
 function addPipe() {
 
-    const gap = Math.max(155 * scale, H * .25);
+    const gap = Math.max(155 * scale, H * 0.25);
     const margin = 65 * scale;
 
     const maxTop = Math.max(
@@ -347,15 +441,21 @@ function addPipe() {
         Math.random() * Math.max(10, maxTop - margin);
 
     pipes.push({
+
         x: W + 10,
-        top,
-        gap,
+        top: top,
+        gap: gap,
         width: 58 * scale,
         passed: false
+
     });
 }
 
-// GAMBAR PIPA
+
+// =================================
+// 8. GAMBAR PIPA
+// =================================
+
 function drawPipes() {
 
     pipes.forEach(p => {
@@ -367,6 +467,7 @@ function drawPipes() {
         ctx.lineWidth = 3 * scale;
 
         // PIPA ATAS
+
         ctx.fillRect(p.x, 0, p.width, p.top);
         ctx.strokeRect(p.x, -2, p.width, p.top + 2);
 
@@ -385,6 +486,7 @@ function drawPipes() {
         );
 
         // PIPA BAWAH
+
         ctx.fillRect(
             p.x,
             bottomY,
@@ -414,6 +516,7 @@ function drawPipes() {
         );
 
         // EFEK CAHAYA
+
         ctx.fillStyle = "rgba(255,255,255,.25)";
 
         ctx.fillRect(
@@ -433,7 +536,11 @@ function drawPipes() {
     });
 }
 
-// GAME OVER
+
+// =================================
+// 9. GAME OVER
+// =================================
+
 function endGame() {
 
     if (gameOver) return;
@@ -448,9 +555,15 @@ function endGame() {
 
     document.getElementById("hint")
         .classList.remove("hidden");
+
+    playSule();
 }
 
-// UPDATE GAME
+
+// =================================
+// 10. UPDATE GAME
+// =================================
+
 function update(dt) {
 
     if (!running || gameOver) return;
@@ -463,8 +576,10 @@ function update(dt) {
     player.y += player.velocity * step;
 
     if (frame >= 95) {
+
         addPipe();
         frame = 0;
+
     }
 
     const speed = 2.6 * scale * step;
@@ -474,40 +589,51 @@ function update(dt) {
         p.x -= speed;
 
         // TAMBAH SKOR
+
         if (!p.passed && p.x + p.width < player.x) {
 
             p.passed = true;
             score++;
 
             document.getElementById("score").textContent = score;
+
         }
 
         // DETEKSI TABRAKAN
+
         const hitX =
-            player.x + player.radius * .78 > p.x &&
-            player.x - player.radius * .78 < p.x + p.width;
+            player.x + player.radius * 0.78 > p.x &&
+            player.x - player.radius * 0.78 < p.x + p.width;
 
         const hitY =
-            player.y - player.radius * .78 < p.top ||
-            player.y + player.radius * .78 > p.top + p.gap;
+            player.y - player.radius * 0.78 < p.top ||
+            player.y + player.radius * 0.78 > p.top + p.gap;
 
         if (hitX && hitY) {
             endGame();
         }
+
     }
 
     pipes = pipes.filter(p => p.x + p.width > -20);
 
     // BATAS LAYAR
+
     if (
         player.y + player.radius >= H - 20 * scale ||
         player.y - player.radius <= 0
     ) {
+
         endGame();
+
     }
 }
 
-// GAMBAR GAME
+
+// =================================
+// 11. GAMBAR GAME
+// =================================
+
 function draw() {
 
     drawBackground();
@@ -516,7 +642,11 @@ function draw() {
 
 }
 
-// GAME LOOP
+
+// =================================
+// 12. GAME LOOP
+// =================================
+
 function loop(timestamp) {
 
     const dt = lastTime
@@ -531,15 +661,34 @@ function loop(timestamp) {
     requestAnimationFrame(loop);
 }
 
-// TERBANG
+
+// =================================
+// 13. SUARA DAN TERBANG
+// =================================
+
+function playSule() {
+    const audio = new Audio("sule.mp3");
+    audio.volume = 1;
+    audio.play().catch(() => {});
+}
+
 function flap() {
 
     if (!running || gameOver) return;
 
     player.velocity = player.jump;
+
+    // SUARA TUING TUING
+
+    playTuing();
+
 }
 
-// MULAI GAME
+
+// =================================
+// 14. MULAI GAME
+// =================================
+
 function startGame() {
 
     init();
@@ -557,9 +706,14 @@ function startGame() {
         .classList.add("hidden");
 
     flap();
+
 }
 
-// FULLSCREEN
+
+// =================================
+// 15. FULLSCREEN
+// =================================
+
 function toggleFullscreen() {
 
     if (!document.fullscreenElement) {
@@ -571,9 +725,14 @@ function toggleFullscreen() {
         document.exitFullscreen?.();
 
     }
+
 }
 
-// TOMBOL
+
+// =================================
+// 16. EVENT LISTENER
+// =================================
+
 document.getElementById("playButton")
     .addEventListener("click", startGame);
 
@@ -583,7 +742,9 @@ document.getElementById("restartButton")
 document.getElementById("fullscreenButton")
     .addEventListener("click", toggleFullscreen);
 
+
 // KEYBOARD
+
 document.addEventListener("keydown", e => {
 
     if (e.code === "Space") {
@@ -600,7 +761,9 @@ document.addEventListener("keydown", e => {
 
 });
 
+
 // MOUSE DAN TOUCHSCREEN
+
 canvas.addEventListener("pointerdown", e => {
 
     e.preventDefault();
@@ -613,9 +776,14 @@ canvas.addEventListener("pointerdown", e => {
 
 });
 
-// JALANKAN
+
+// =================================
+// 17. JALANKAN GAME
+// =================================
+
 resize();
 init();
+
 requestAnimationFrame(loop);
 
 </script>
